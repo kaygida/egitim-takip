@@ -1,0 +1,440 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#2d7dd2">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>Eğitim Takip Programı</title>
+<style>
+  body { font-family: Arial, sans-serif; margin: 0; background: #f4f4f4; color: #222; }
+  header { display: flex; justify-content: space-between; align-items: center; gap: 10px;
+           padding: 10px 14px; background: #fff; border-bottom: 1px solid #ddd; }
+  .quote { font-style: italic; color: #555; font-size: 15px; flex: 1; }
+  main { padding: 14px; max-width: 1000px; margin: auto; }
+  h1 { font-size: 22px; margin: 6px 0 10px; }
+  button { padding: 10px 14px; border: 1px solid #bbb; background: #fff; border-radius: 8px;
+           font-size: 15px; cursor: pointer; margin: 3px; }
+  button.primary { background: #2d7dd2; color: #fff; border-color: #2d7dd2; }
+  button:disabled { opacity: .5; }
+  input, select { padding: 9px; border: 1px solid #bbb; border-radius: 6px; font-size: 15px; margin: 3px; }
+  .warn { background: #fde8c8; color: #8a4b00; padding: 8px; border-radius: 6px; margin: 8px 0; }
+  .bar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 8px 0; }
+  table { width: 100%; border-collapse: collapse; background: #fff; margin-top: 8px; }
+  th, td { border: 1px solid #ddd; padding: 6px; text-align: center; font-size: 14px; }
+  th { background: #eee; }
+  th.sortable { cursor: pointer; }
+  tr.sel { background: #dbeafe; cursor: pointer; }
+  tbody tr { cursor: pointer; }
+  .sch td { height: 38px; min-width: 90px; }
+  .sch td[contenteditable="true"] { background: #fffde7; }
+  td.today { background: #fff3c4; }
+  .menu { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 12px; }
+  .menu button { min-height: 80px; font-size: 17px; margin: 0; }
+  .profile { text-align: center; }
+  #photo { width: 150px; height: 150px; border-radius: 50%; margin: 10px auto; background: #ddd;
+           display: flex; align-items: center; justify-content: center; overflow: hidden; font-size: 48px; }
+  #photo img { width: 100%; height: 100%; object-fit: cover; }
+  .label { font-size: 14px; color: #444; margin-right: 4px; }
+</style>
+</head>
+<body>
+
+<!-- ================= ANA SAYFA ================= -->
+<section class="page" id="page-home">
+  <header><div class="quote">Eğitim Takip Programına Hoşgeldin</div></header>
+  <main>
+    <div class="profile">
+      <div id="photo">📷</div>
+      <h1 id="homeName"></h1>
+      <div class="bar" style="justify-content:center">
+        <button onclick="document.getElementById('photoInput').click()">📷 Fotoğrafı Değiştir</button>
+        <input type="file" id="photoInput" accept="image/*" hidden>
+      </div>
+    </div>
+    <div class="menu">
+      <button onclick="show('schedule')">📅 Ders Programı</button>
+      <button onclick="show('homework')">📝 Ödevler</button>
+      <button onclick="show('test')">❓ Soru Bankası</button>
+      <button onclick="show('books')">📚 Kitap Okumaları</button>
+      <button onclick="show('grades')">🎓 Sınav Notları</button>
+      <button onclick="show('report')">📊 Rapor</button>
+    </div>
+    <div class="bar" style="margin-top:20px">
+      <button onclick="backupData()">💾 Yedekle (dosya indir)</button>
+      <button onclick="document.getElementById('importInput').click()">📥 Yedekten Yükle</button>
+      <input type="file" id="importInput" accept=".json,application/json" hidden>
+    </div>
+  </main>
+</section>
+
+<!-- ================= DERS PROGRAMI ================= -->
+<section class="page" id="page-schedule" hidden>
+  <header><div class="quote"></div><button onclick="show('home')">🏠 Ana Sayfa</button></header>
+  <main>
+    <h1 id="schTitle"></h1>
+    <div class="warn" id="schWarn">⚠ Önce ders programını doldurun. Ödev, test ve kitap kayıtlarında ders adları buradan seçilecek.</div>
+    <table class="sch" id="schTable"></table>
+    <div class="bar" style="justify-content:flex-end">
+      <button id="schEditBtn" onclick="setSchEdit(true)">✏️ Düzenle</button>
+      <button id="schSaveBtn" onclick="saveSchedule()">💾 Kaydet</button>
+    </div>
+  </main>
+</section>
+
+<!-- ================= ÖDEVLER ================= -->
+<section class="page" id="page-homework" hidden>
+  <header><div class="quote"></div><button onclick="show('home')">🏠 Ana Sayfa</button></header>
+  <main>
+    <h1>📝 Ödevler</h1>
+    <div class="warn" id="hwWarn">⚠ Önce ders programını doldurun. Ödev ders adları oradan seçilecek.</div>
+    <div class="bar">
+      <input type="date" id="hwDate">
+      <select id="hwSubj"></select>
+      <input type="text" id="hwDesc" placeholder="Ödev açıklaması" style="flex:1; min-width:180px">
+    </div>
+    <div class="bar">
+      <span class="label">Başlama:</span><input type="time" id="hwStart">
+      <span class="label">Süre (dk):</span><input type="number" id="hwMin" min="1" max="1439" value="30" style="width:90px">
+      <span class="label">Bitiş:</span><input type="time" id="hwEnd">
+    </div>
+    <div class="bar">
+      <button onclick="loadHwForEdit()">✏️ Seçili Ödevi Düzenle</button>
+      <button onclick="deleteHw()">🗑 Seçili Ödevi Sil</button>
+      <button class="primary" id="hwSaveBtn" onclick="saveHw()">💾 Ödevi Kaydet</button>
+    </div>
+    <table>
+      <thead><tr>
+        <th class="sortable" onclick="sortHw(0)">Tarih</th>
+        <th class="sortable" onclick="sortHw(1)">Ders</th>
+        <th>Ödev</th><th>Başlama</th><th>Bitiş</th><th>Süre</th>
+      </tr></thead>
+      <tbody id="hwBody"></tbody>
+    </table>
+  </main>
+</section>
+
+<!-- ================= YAKINDA ================= -->
+<section class="page" id="page-test" hidden>
+  <header><div class="quote"></div><button onclick="show('home')">🏠 Ana Sayfa</button></header>
+  <main><h1>❓ Soru Bankası</h1><p>Bu bölüm bir sonraki adımda eklenecek.</p></main>
+</section>
+<section class="page" id="page-books" hidden>
+  <header><div class="quote"></div><button onclick="show('home')">🏠 Ana Sayfa</button></header>
+  <main><h1>📚 Kitap Okumaları</h1><p>Bu bölüm bir sonraki adımda eklenecek.</p></main>
+</section>
+<section class="page" id="page-grades" hidden>
+  <header><div class="quote"></div><button onclick="show('home')">🏠 Ana Sayfa</button></header>
+  <main><h1>🎓 Sınav Notları</h1><p>Bu bölüm bir sonraki adımda eklenecek.</p></main>
+</section>
+<section class="page" id="page-report" hidden>
+  <header><div class="quote"></div><button onclick="show('home')">🏠 Ana Sayfa</button></header>
+  <main><h1>📊 Rapor</h1><p>Bu bölüm bir sonraki adımda eklenecek.</p></main>
+</section>
+
+<script>
+const KEY = "egitim_takip_v3";
+const DAYS = ["Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma", "Cumartesi", "Pazar"];
+const HOURS = [];
+for (let h = 8; h <= 18; h++) HOURS.push(String(h).padStart(2, "0") + ":00");
+const QUOTES = [
+  "Küçük adımlar, büyük yolculukların başlangıcıdır.",
+  "Bugün yapabileceğini yarına bırakma.",
+  "Emek olmadan başarı gelmez.",
+  "Her gün biraz daha ilerle.",
+  "Zorluklar, ne kadar güçlü olduğunu gösterir.",
+  "Denemeden öğrenilmez, öğrenmeden başarılamaz.",
+  "Bugünün çalışması, yarının kazancıdır.",
+  "Hata yapmak, öğrenmenin bir parçasıdır.",
+  "Hedefini yaz, adım adım ilerle.",
+  "Sabır ve azim, her kapıyı açar."
+];
+
+// ---------- Veri ----------
+let data = load();
+let selHw = null;          // Seçili ödevin veri sırası
+let hwEdit = null;         // Düzenlenen ödevin veri sırası
+let hwSort = { col: null, asc: true };
+
+function load() {
+  try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; }
+}
+function save() { localStorage.setItem(KEY, JSON.stringify(data)); }
+
+// ---------- Yardımcılar ----------
+const pad = n => String(n).padStart(2, "0");
+function isoOf(d) { return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; }
+function trDate(iso) { const [y, m, d] = iso.split("-"); return `${d}.${m}.${y}`; }
+function todayIso() { return isoOf(new Date()); }
+function toMin(hhmm) { const [h, m] = hhmm.split(":").map(Number); return h * 60 + m; }
+function fromMin(t) { t = ((t % 1440) + 1440) % 1440; return `${pad(Math.floor(t / 60))}:${pad(t % 60)}`; }
+function esc(s) { return String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])); }
+function subjects() {
+  return [...new Set(Object.values(data.schedule || {}).filter(Boolean))]
+    .sort((a, b) => a.localeCompare("tr"));
+}
+
+// ---------- Sayfa yönetimi ----------
+function show(name) {
+  document.querySelectorAll(".page").forEach(p => p.hidden = true);
+  const page = document.getElementById("page-" + name);
+  page.hidden = false;
+  const q = page.querySelector(".quote");
+  if (q) q.textContent = QUOTES[Math.floor(Math.random() * QUOTES.length)];
+  if (name === "home") renderHome();
+  if (name === "schedule") renderSchedule();
+  if (name === "homework") renderHwPage();
+  window.scrollTo(0, 0);
+}
+
+// ---------- Profil ----------
+function renderHome() {
+  const p = data.profile || {};
+  document.getElementById("homeName").textContent = p.name || "";
+  const photo = document.getElementById("photo");
+  photo.innerHTML = p.photo ? `<img src="${p.photo}" alt="">` : "📷";
+}
+
+function ensureProfile() {
+  if (data.profile && data.profile.name) return;
+  let name = "";
+  while (!name) {
+    name = (prompt("Hoş geldin! Adını yaz:") || "").trim();
+  }
+  data.profile = { name, photo: "" };
+  save();
+}
+
+function readPhoto(file, cb) {
+  const reader = new FileReader();
+  reader.onload = () => {
+    const img = new Image();
+    img.onload = () => {
+      // Fotoğrafı küçültüp kare kırpar, veriyi küçük tutar
+      const s = 300, m = Math.min(img.width, img.height);
+      const c = document.createElement("canvas");
+      c.width = c.height = s;
+      c.getContext("2d").drawImage(img, (img.width - m) / 2, (img.height - m) / 2, m, m, 0, 0, s, s);
+      cb(c.toDataURL("image/jpeg", 0.85));
+    };
+    img.src = reader.result;
+  };
+  reader.readAsDataURL(file);
+}
+
+document.getElementById("photoInput").addEventListener("change", e => {
+  const file = e.target.files[0];
+  if (!file) return;
+  readPhoto(file, url => {
+    data.profile = data.profile || {};
+    data.profile.photo = url;
+    save();
+    renderHome();
+  });
+  e.target.value = "";
+});
+
+// ---------- Yedekleme ----------
+function backupData() {
+  const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = `egitim_takip_yedek_${todayIso()}.json`;
+  a.click();
+  URL.revokeObjectURL(a.href);
+}
+
+document.getElementById("importInput").addEventListener("change", e => {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    try {
+      const obj = JSON.parse(reader.result);
+      if (!confirm("Bu yedek mevcut tüm kayıtların yerine yüklensin mi?")) return;
+      data = obj;
+      save();
+      renderHome();
+      alert("Yedek yüklendi.");
+    } catch (err) {
+      alert("Dosya okunamadı. Doğru bir yedek dosyası seçtiğinizden emin olun.");
+    }
+  };
+  reader.readAsText(file);
+  e.target.value = "";
+});
+
+// ---------- Ders programı ----------
+function renderSchedule() {
+  const sched = data.schedule || {};
+  const today = (new Date().getDay() + 6) % 7; // 0 = Pazartesi
+  document.getElementById("schTitle").textContent = `${new Date().getFullYear()} Yılı Ders Programı`;
+  let html = "<tr><th>Saat</th>" +
+    DAYS.map((d, i) => `<th>${d}${i === today ? " ⭐" : ""}</th>`).join("") + "</tr>";
+  HOURS.forEach((hr, r) => {
+    html += `<tr><th>${hr}</th>` + DAYS.map((_, c) =>
+      `<td class="${c === today ? "today" : ""}" data-c="${c}" data-r="${r}">${esc(sched[c + "|" + hr] || "")}</td>`
+    ).join("") + "</tr>";
+  });
+  document.getElementById("schTable").innerHTML = html;
+  document.getElementById("schWarn").hidden = Object.keys(sched).length > 0;
+  setSchEdit(false);
+}
+
+function setSchEdit(on) {
+  document.querySelectorAll("#schTable td").forEach(td => td.contentEditable = on);
+  document.getElementById("schEditBtn").disabled = on;
+  document.getElementById("schSaveBtn").disabled = !on;
+}
+
+function saveSchedule() {
+  const sched = {};
+  document.querySelectorAll("#schTable td").forEach(td => {
+    const text = td.textContent.trim();
+    if (text) sched[td.dataset.c + "|" + HOURS[td.dataset.r]] = text;
+  });
+  data.schedule = sched;
+  save();
+  renderSchedule();
+  alert("Ders programı kaydedildi.");
+}
+
+// ---------- Ödevler ----------
+function renderHwPage() {
+  const subs = subjects();
+  document.getElementById("hwWarn").hidden = subs.length > 0;
+  document.getElementById("hwSaveBtn").disabled = subs.length === 0;
+  const subj = document.getElementById("hwSubj");
+  const current = subj.value;
+  subj.innerHTML = subs.map(s => `<option value="${esc(s)}">${esc(s)}</option>`).join("");
+  if (subs.includes(current)) subj.value = current;
+
+  const dateEl = document.getElementById("hwDate");
+  dateEl.max = todayIso();
+  if (!dateEl.value) dateEl.value = todayIso();
+  if (!document.getElementById("hwStart").value) {
+    const n = new Date();
+    document.getElementById("hwStart").value = `${pad(n.getHours())}:${pad(n.getMinutes())}`;
+  }
+  hwUpdateEndFromStart();
+  renderHwTable();
+}
+
+function hwUpdateEndFromStart() {
+  const s = toMin(document.getElementById("hwStart").value || "00:00");
+  const m = +document.getElementById("hwMin").value || 0;
+  document.getElementById("hwEnd").value = fromMin(s + m);
+}
+
+function hwUpdateMinFromEnd() {
+  const s = toMin(document.getElementById("hwStart").value || "00:00");
+  const e = toMin(document.getElementById("hwEnd").value || "00:00");
+  let m = (e - s + 1440) % 1440;
+  if (m === 0) { hwUpdateEndFromStart(); return; }
+  document.getElementById("hwMin").value = m;
+}
+
+document.getElementById("hwStart").addEventListener("input", hwUpdateEndFromStart);
+document.getElementById("hwMin").addEventListener("input", hwUpdateEndFromStart);
+document.getElementById("hwEnd").addEventListener("input", hwUpdateMinFromEnd);
+
+function sortHw(col) {
+  if (hwSort.col === col) hwSort.asc = !hwSort.asc;
+  else { hwSort.col = col; hwSort.asc = true; }
+  renderHwTable();
+}
+
+function renderHwTable() {
+  const items = data.homework || [];
+  const dir = hwSort.asc ? 1 : -1;
+  const order = items.map((_, i) => i);
+  if (hwSort.col === 0) {
+    order.sort((a, b) => dir * (items[a].date + items[a].start).localeCompare(items[b].date + items[b].start));
+  } else if (hwSort.col === 1) {
+    order.sort((a, b) => dir * (items[a].subject.localeCompare(items[b].subject, "tr") ||
+                                 items[a].date.localeCompare(items[b].date)));
+  }
+  const body = document.getElementById("hwBody");
+  body.innerHTML = order.map(i => {
+    const h = items[i];
+    const end = fromMin(toMin(h.start) + h.minutes);
+    return `<tr class="${i === selHw ? "sel" : ""}" onclick="selectHw(${i})">
+      <td>${trDate(h.date)}</td><td>${esc(h.subject)}</td><td>${esc(h.description)}</td>
+      <td>${h.start}</td><td>${end}</td><td>${h.minutes} dk</td></tr>`;
+  }).join("");
+}
+
+function selectHw(i) {
+  selHw = i;
+  renderHwTable();
+}
+
+function saveHw() {
+  const subject = document.getElementById("hwSubj").value;
+  if (!subject) return alert("Ders seçilmedi. Önce ders programını doldurun.");
+  const dateVal = document.getElementById("hwDate").value;
+  if (!dateVal) return alert("Tarih seçin.");
+  if (dateVal > todayIso()) return alert("İleri bir tarih seçilemez.");
+  const minutes = +document.getElementById("hwMin").value;
+  if (!(minutes >= 1 && minutes <= 1439)) return alert("Süre 1 ile 1439 dakika arasında olmalı.");
+
+  const entry = {
+    date: dateVal,
+    subject,
+    description: document.getElementById("hwDesc").value.trim(),
+    start: document.getElementById("hwStart").value,
+    minutes
+  };
+  data.homework = data.homework || [];
+  if (hwEdit !== null) {
+    data.homework[hwEdit] = entry;
+    hwEdit = null;
+    document.getElementById("hwSaveBtn").textContent = "💾 Ödevi Kaydet";
+  } else {
+    data.homework.push(entry);
+  }
+  document.getElementById("hwDesc").value = "";
+  save();
+  renderHwTable();
+}
+
+function loadHwForEdit() {
+  if (selHw === null) return alert("Önce bir ödev seçin.");
+  const h = data.homework[selHw];
+  document.getElementById("hwDate").value = h.date;
+  document.getElementById("hwSubj").value = h.subject;
+  document.getElementById("hwDesc").value = h.description;
+  document.getElementById("hwStart").value = h.start;
+  document.getElementById("hwMin").value = h.minutes;
+  hwUpdateEndFromStart();
+  hwEdit = selHw;
+  document.getElementById("hwSaveBtn").textContent = "💾 Değişikliği Kaydet";
+}
+
+function deleteHw() {
+  if (selHw === null) return alert("Önce bir ödev seçin.");
+  if (!confirm("Bu ödev silinsin mi?")) return;
+  data.homework.splice(selHw, 1);
+  if (hwEdit === selHw) {
+    hwEdit = null;
+    document.getElementById("hwSaveBtn").textContent = "💾 Ödevi Kaydet";
+  } else if (hwEdit !== null && selHw < hwEdit) {
+    hwEdit--;
+  }
+  selHw = null;
+  save();
+  renderHwTable();
+}
+
+// ---------- Başlangıç ----------
+ensureProfile();
+show("home");
+</script>
+<script>
+  if ("serviceWorker" in navigator) {
+    navigator.serviceWorker.register("sw.js");
+  }
+</script>
+</body>
+</html>
