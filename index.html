@@ -3,17 +3,19 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Eğitim Takip Programı</title>
 <link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#2d7dd2">
 <link rel="apple-touch-icon" href="icon-192.png">
-<title>Eğitim Takip Programı</title>
 <style>
+  [hidden] { display: none !important; }
   body { font-family: Arial, sans-serif; margin: 0; background: #f4f4f4; color: #222; }
   header { display: flex; justify-content: space-between; align-items: center; gap: 10px;
            padding: 10px 14px; background: #fff; border-bottom: 1px solid #ddd; }
   .quote { font-style: italic; color: #555; font-size: 15px; flex: 1; }
   main { padding: 14px; max-width: 1000px; margin: auto; }
   h1 { font-size: 22px; margin: 6px 0 10px; }
+  h3 { font-size: 17px; margin: 18px 0 4px; }
   button { padding: 10px 14px; border: 1px solid #bbb; background: #fff; border-radius: 8px;
            font-size: 15px; cursor: pointer; margin: 3px; }
   button.primary { background: #2d7dd2; color: #fff; border-color: #2d7dd2; }
@@ -25,18 +27,25 @@
   th, td { border: 1px solid #ddd; padding: 6px; text-align: center; font-size: 14px; }
   th { background: #eee; }
   th.sortable { cursor: pointer; }
-  tr.sel { background: #dbeafe; cursor: pointer; }
-  tbody tr { cursor: pointer; }
+  tr.sel { background: #dbeafe; }
+  tbody tr[onclick] { cursor: pointer; }
   .sch td { height: 38px; min-width: 90px; }
   .sch td[contenteditable="true"] { background: #fffde7; }
   td.today { background: #fff3c4; }
   .menu { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 12px; }
   .menu button { min-height: 80px; font-size: 17px; margin: 0; }
-  .profile { text-align: center; }
   #photo { width: 150px; height: 150px; border-radius: 50%; margin: 10px auto; background: #ddd;
            display: flex; align-items: center; justify-content: center; overflow: hidden; font-size: 48px; }
   #photo img { width: 100%; height: 100%; object-fit: cover; }
   .label { font-size: 14px; color: #444; margin-right: 4px; }
+  .bold { font-weight: bold; }
+  .profile { text-align: center; }
+  .small { font-size: 13px; color: #555; }
+  @media print {
+    header, .no-print, button, input, select, .bar, .warn { display: none !important; }
+    body { background: #fff; }
+    main { max-width: none; }
+  }
 </style>
 </head>
 <body>
@@ -115,27 +124,158 @@
   </main>
 </section>
 
-<!-- ================= YAKINDA ================= -->
+<!-- ================= SORU BANKASI ================= -->
 <section class="page" id="page-test" hidden>
   <header><div class="quote"></div><button onclick="show('home')">🏠 Ana Sayfa</button></header>
-  <main><h1>❓ Soru Bankası</h1><p>Bu bölüm bir sonraki adımda eklenecek.</p></main>
+  <main>
+    <h1>❓ Soru Bankası</h1>
+    <div class="warn" id="tsWarn">⚠ Önce ders programını doldurun. Soru bankası ders adları oradan seçilecek.</div>
+    <div class="bar">
+      <input type="date" id="tsDate">
+      <select id="tsSubj"></select>
+      <span class="label">Soru:</span><input type="number" id="tsSolved" min="1" max="500" value="15" style="width:80px">
+      <span class="label">Doğru:</span><input type="number" id="tsCorrect" min="0" max="500" value="0" style="width:80px">
+      <span class="label">Yanlış:</span><input type="number" id="tsWrong" min="0" max="500" value="0" style="width:80px">
+      <span id="tsEmpty" class="bold">Boş: 15</span>
+      <span class="label">Süre:</span><input type="number" id="tsMin" min="1" max="1439" value="30" style="width:80px"> dk
+    </div>
+    <div class="bar">
+      <button onclick="loadTestForEdit()">✏️ Seçili Testi Düzenle</button>
+      <button onclick="deleteTest()">🗑 Seçili Testi Sil</button>
+      <button class="primary" id="tsSaveBtn" onclick="saveTest()">💾 Testi Kaydet</button>
+    </div>
+    <table>
+      <thead><tr>
+        <th class="sortable" onclick="sortTs(0)">Tarih</th>
+        <th class="sortable" onclick="sortTs(1)">Ders</th>
+        <th class="sortable" onclick="sortTs(2)">Soru</th>
+        <th>Doğru</th><th>Yanlış</th><th>Boş</th><th>Süre</th><th>Başarı</th>
+      </tr></thead>
+      <tbody id="tsBody"></tbody>
+    </table>
+  </main>
 </section>
+
+<!-- ================= KİTAP OKUMALARI ================= -->
 <section class="page" id="page-books" hidden>
   <header><div class="quote"></div><button onclick="show('home')">🏠 Ana Sayfa</button></header>
-  <main><h1>📚 Kitap Okumaları</h1><p>Bu bölüm bir sonraki adımda eklenecek.</p></main>
+  <main>
+    <h1>📚 Kitap Okumaları</h1>
+    <div class="bar">
+      <input type="text" id="bkTitle" placeholder="Kitap adı" style="flex:2; min-width:160px">
+      <input type="text" id="bkAuthor" placeholder="Yazar" style="flex:1; min-width:120px">
+      <input type="number" id="bkTotal" min="1" max="5000" value="200" style="width:90px"> <span class="label">sayfa</span>
+    </div>
+    <div class="bar">
+      <button onclick="loadBookForEdit()">✏️ Seçili Kitabı Düzenle</button>
+      <button onclick="deleteBook()">🗑 Seçili Kitabı Sil</button>
+      <button class="primary" id="bkSaveBtn" onclick="saveBook()">📕 Kitabı Ekle</button>
+    </div>
+    <table>
+      <thead><tr><th>Kitap</th><th>Yazar</th><th>Toplam</th><th>Okunan</th><th>Kalan</th><th>Durum</th></tr></thead>
+      <tbody id="bkBody"></tbody>
+    </table>
+
+    <div class="bar" style="margin-top:16px">
+      <input type="date" id="brDate">
+      <select id="brBook" style="flex:1; min-width:160px" onchange="updateBrLimit()"></select>
+      <input type="number" id="brPages" min="1" value="20" style="width:90px"> <span class="label">sayfa</span>
+    </div>
+    <div class="bar">
+      <button onclick="loadReadingForEdit()">✏️ Seçili Okuma Kaydını Düzenle</button>
+      <button onclick="deleteReading()">🗑 Seçili Okuma Kaydını Sil</button>
+      <button class="primary" id="brSaveBtn" onclick="saveReading()">💾 Okumayı Kaydet</button>
+    </div>
+    <table>
+      <thead><tr><th>Tarih</th><th>Kitap</th><th>Sayfa</th></tr></thead>
+      <tbody id="brBody"></tbody>
+    </table>
+    <p class="bold" id="brSummary"></p>
+  </main>
 </section>
+
+<!-- ================= SINAV NOTLARI ================= -->
 <section class="page" id="page-grades" hidden>
   <header><div class="quote"></div><button onclick="show('home')">🏠 Ana Sayfa</button></header>
-  <main><h1>🎓 Sınav Notları</h1><p>Bu bölüm bir sonraki adımda eklenecek.</p></main>
+  <main>
+    <h1>🎓 Sınav Notları</h1>
+    <div class="warn" id="grWarn">⚠ Önce ders programını doldurun. Ders adları oradan seçilecek.</div>
+    <div class="bar">
+      <select id="grSubj"></select>
+      <input type="text" id="grExam" placeholder="Sınav adı (ör. 1. yazılı)" style="flex:1; min-width:180px">
+      <input type="number" id="grValue" min="0" max="100" step="0.1" value="70" style="width:100px">
+    </div>
+    <div class="bar">
+      <button onclick="loadGradeForEdit()">✏️ Seçili Notu Düzenle</button>
+      <button onclick="deleteGrade()">🗑 Seçili Notu Sil</button>
+      <button class="primary" id="grSaveBtn" onclick="saveGrade()">💾 Notu Kaydet</button>
+    </div>
+    <table>
+      <thead><tr>
+        <th class="sortable" onclick="sortGr()">Ders</th><th>Sınav</th><th>Not</th>
+      </tr></thead>
+      <tbody id="grBody"></tbody>
+    </table>
+    <h3>Dersler ve Ortalamalar</h3>
+    <table>
+      <thead><tr><th>Dersler</th><th>Ortalamalar</th></tr></thead>
+      <tbody id="grAvgBody"></tbody>
+    </table>
+  </main>
 </section>
+
+<!-- ================= RAPOR ================= -->
 <section class="page" id="page-report" hidden>
-  <header><div class="quote"></div><button onclick="show('home')">🏠 Ana Sayfa</button></header>
-  <main><h1>📊 Rapor</h1><p>Bu bölüm bir sonraki adımda eklenecek.</p></main>
+  <header><div class="quote"></div><button class="no-print" onclick="show('home')">🏠 Ana Sayfa</button></header>
+  <main>
+    <h1>📊 Rapor</h1>
+    <div class="bar no-print">
+      <button onclick="setRpMode('genel')">Genel</button>
+      <button onclick="setRpMode('gunluk')">Günlük</button>
+      <button onclick="setRpMode('haftalik')">Haftalık</button>
+      <button onclick="setRpMode('aylik')">Aylık</button>
+    </div>
+    <div class="bar no-print">
+      <input type="date" id="rpDay" hidden onchange="applyPicker()">
+      <input type="week" id="rpWeek" hidden onchange="applyPicker()">
+      <input type="month" id="rpMonth" hidden onchange="applyPicker()">
+    </div>
+    <p class="bold" id="rpLabel"></p>
+    <div class="bar no-print">
+      <button class="primary" onclick="window.print()">📄 Raporu PDF Olarak Kaydet</button>
+    </div>
+    <p class="small no-print">Açılan yazdırma ekranında "PDF olarak kaydet" seçeneğini kullanın.</p>
+
+    <h3>Ödevler</h3>
+    <table>
+      <thead><tr><th>Ders</th><th>Ödev Sayısı</th><th>Çalışma Süresi</th></tr></thead>
+      <tbody id="rpHwBody"></tbody>
+    </table>
+
+    <h3>Soru Bankası</h3>
+    <table>
+      <thead><tr><th>Ders</th><th>Soru Sayısı</th><th>Doğru</th><th>Yanlış</th><th>Boş</th><th>Çalışma Süresi</th><th>Başarı</th></tr></thead>
+      <tbody id="rpTsBody"></tbody>
+    </table>
+
+    <h3>Kitap Okumaları</h3>
+    <table>
+      <thead><tr><th>Kitap Adı</th><th>Sayfa Sayısı</th><th>Okunan Gün</th><th>Kitabı Bitirme Süresi</th></tr></thead>
+      <tbody id="rpBkBody"></tbody>
+    </table>
+
+    <h3>Sınav Notları — Ders Ortalamaları</h3>
+    <table>
+      <thead><tr><th>Dersler</th><th>Ortalamalar</th></tr></thead>
+      <tbody id="rpAvgBody"></tbody>
+    </table>
+  </main>
 </section>
 
 <script>
 const KEY = "egitim_takip_v3";
 const DAYS = ["Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma", "Cumartesi", "Pazar"];
+const MONTHS = ["Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık"];
 const HOURS = [];
 for (let h = 8; h <= 18; h++) HOURS.push(String(h).padStart(2, "0") + ":00");
 const QUOTES = [
@@ -153,9 +293,11 @@ const QUOTES = [
 
 // ---------- Veri ----------
 let data = load();
-let selHw = null;          // Seçili ödevin veri sırası
-let hwEdit = null;         // Düzenlenen ödevin veri sırası
-let hwSort = { col: null, asc: true };
+let selHw = null, hwEdit = null, hwSort = { col: null, asc: true };
+let tsEdit = null, tsSel = null, tsSort = { col: null, asc: true };
+let bkEdit = null, bkSel = null, brEdit = null, brSel = null;
+let grEdit = null, grSel = null, grSort = { asc: true };
+let rp = { mode: "genel", start: "0000", end: "9999", label: "Genel: tüm kayıtlar" };
 
 function load() {
   try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; }
@@ -174,6 +316,42 @@ function subjects() {
   return [...new Set(Object.values(data.schedule || {}).filter(Boolean))]
     .sort((a, b) => a.localeCompare("tr"));
 }
+function fillSelect(id, list) {
+  const sel = document.getElementById(id);
+  const cur = sel.value;
+  sel.innerHTML = list.map(s => `<option value="${esc(s)}">${esc(s)}</option>`).join("");
+  if (list.includes(cur)) sel.value = cur;
+}
+function fillBody(id, rows, cols, onRow, selected) {
+  const body = document.getElementById(id);
+  if (!rows.length) {
+    body.innerHTML = `<tr><td colspan="${cols}">Kayıt yok</td></tr>`;
+    return;
+  }
+  body.innerHTML = rows.map(r => {
+    const cls = r.idx !== undefined && r.idx === selected ? "sel" : "";
+    const click = onRow && r.idx !== undefined ? `onclick="${onRow}(${r.idx})"` : "";
+    return `<tr class="${cls}" ${click}>${r.cells.map(c => `<td>${c}</td>`).join("")}</tr>`;
+  }).join("");
+}
+function addDays(iso, n) {
+  const [y, m, d] = iso.split("-").map(Number);
+  return isoOf(new Date(y, m - 1, d + n));
+}
+function isoWeek(d) {
+  const t = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
+  const day = t.getUTCDay() || 7;
+  t.setUTCDate(t.getUTCDate() + 4 - day);
+  const y0 = new Date(Date.UTC(t.getUTCFullYear(), 0, 1));
+  const wk = Math.ceil(((t - y0) / 86400000 + 1) / 7);
+  return `${t.getUTCFullYear()}-W${pad(wk)}`;
+}
+function weekMonday(w) {
+  const [y, wk] = w.split("-W").map(Number);
+  const jan4 = new Date(y, 0, 4);
+  const dow = (jan4.getDay() + 6) % 7;
+  return isoOf(new Date(y, 0, 4 - dow + (wk - 1) * 7));
+}
 
 // ---------- Sayfa yönetimi ----------
 function show(name) {
@@ -185,6 +363,10 @@ function show(name) {
   if (name === "home") renderHome();
   if (name === "schedule") renderSchedule();
   if (name === "homework") renderHwPage();
+  if (name === "test") renderTestPage();
+  if (name === "books") renderBooksPage();
+  if (name === "grades") renderGradesPage();
+  if (name === "report") renderReport();
   window.scrollTo(0, 0);
 }
 
@@ -192,26 +374,20 @@ function show(name) {
 function renderHome() {
   const p = data.profile || {};
   document.getElementById("homeName").textContent = p.name || "";
-  const photo = document.getElementById("photo");
-  photo.innerHTML = p.photo ? `<img src="${p.photo}" alt="">` : "📷";
+  document.getElementById("photo").innerHTML = p.photo ? `<img src="${p.photo}" alt="">` : "📷";
 }
-
 function ensureProfile() {
   if (data.profile && data.profile.name) return;
   let name = "";
-  while (!name) {
-    name = (prompt("Hoş geldin! Adını yaz:") || "").trim();
-  }
+  while (!name) name = (prompt("Hoş geldin! Adını yaz:") || "").trim();
   data.profile = { name, photo: "" };
   save();
 }
-
 function readPhoto(file, cb) {
   const reader = new FileReader();
   reader.onload = () => {
     const img = new Image();
     img.onload = () => {
-      // Fotoğrafı küçültüp kare kırpar, veriyi küçük tutar
       const s = 300, m = Math.min(img.width, img.height);
       const c = document.createElement("canvas");
       c.width = c.height = s;
@@ -222,7 +398,6 @@ function readPhoto(file, cb) {
   };
   reader.readAsDataURL(file);
 }
-
 document.getElementById("photoInput").addEventListener("change", e => {
   const file = e.target.files[0];
   if (!file) return;
@@ -244,7 +419,6 @@ function backupData() {
   a.click();
   URL.revokeObjectURL(a.href);
 }
-
 document.getElementById("importInput").addEventListener("change", e => {
   const file = e.target.files[0];
   if (!file) return;
@@ -268,7 +442,7 @@ document.getElementById("importInput").addEventListener("change", e => {
 // ---------- Ders programı ----------
 function renderSchedule() {
   const sched = data.schedule || {};
-  const today = (new Date().getDay() + 6) % 7; // 0 = Pazartesi
+  const today = (new Date().getDay() + 6) % 7;
   document.getElementById("schTitle").textContent = `${new Date().getFullYear()} Yılı Ders Programı`;
   let html = "<tr><th>Saat</th>" +
     DAYS.map((d, i) => `<th>${d}${i === today ? " ⭐" : ""}</th>`).join("") + "</tr>";
@@ -281,13 +455,11 @@ function renderSchedule() {
   document.getElementById("schWarn").hidden = Object.keys(sched).length > 0;
   setSchEdit(false);
 }
-
 function setSchEdit(on) {
   document.querySelectorAll("#schTable td").forEach(td => td.contentEditable = on);
   document.getElementById("schEditBtn").disabled = on;
   document.getElementById("schSaveBtn").disabled = !on;
 }
-
 function saveSchedule() {
   const sched = {};
   document.querySelectorAll("#schTable td").forEach(td => {
@@ -305,11 +477,7 @@ function renderHwPage() {
   const subs = subjects();
   document.getElementById("hwWarn").hidden = subs.length > 0;
   document.getElementById("hwSaveBtn").disabled = subs.length === 0;
-  const subj = document.getElementById("hwSubj");
-  const current = subj.value;
-  subj.innerHTML = subs.map(s => `<option value="${esc(s)}">${esc(s)}</option>`).join("");
-  if (subs.includes(current)) subj.value = current;
-
+  fillSelect("hwSubj", subs);
   const dateEl = document.getElementById("hwDate");
   dateEl.max = todayIso();
   if (!dateEl.value) dateEl.value = todayIso();
@@ -320,21 +488,18 @@ function renderHwPage() {
   hwUpdateEndFromStart();
   renderHwTable();
 }
-
 function hwUpdateEndFromStart() {
   const s = toMin(document.getElementById("hwStart").value || "00:00");
   const m = +document.getElementById("hwMin").value || 0;
   document.getElementById("hwEnd").value = fromMin(s + m);
 }
-
 function hwUpdateMinFromEnd() {
   const s = toMin(document.getElementById("hwStart").value || "00:00");
   const e = toMin(document.getElementById("hwEnd").value || "00:00");
-  let m = (e - s + 1440) % 1440;
+  const m = (e - s + 1440) % 1440;
   if (m === 0) { hwUpdateEndFromStart(); return; }
   document.getElementById("hwMin").value = m;
 }
-
 document.getElementById("hwStart").addEventListener("input", hwUpdateEndFromStart);
 document.getElementById("hwMin").addEventListener("input", hwUpdateEndFromStart);
 document.getElementById("hwEnd").addEventListener("input", hwUpdateMinFromEnd);
@@ -344,7 +509,6 @@ function sortHw(col) {
   else { hwSort.col = col; hwSort.asc = true; }
   renderHwTable();
 }
-
 function renderHwTable() {
   const items = data.homework || [];
   const dir = hwSort.asc ? 1 : -1;
@@ -355,8 +519,7 @@ function renderHwTable() {
     order.sort((a, b) => dir * (items[a].subject.localeCompare(items[b].subject, "tr") ||
                                  items[a].date.localeCompare(items[b].date)));
   }
-  const body = document.getElementById("hwBody");
-  body.innerHTML = order.map(i => {
+  document.getElementById("hwBody").innerHTML = order.map(i => {
     const h = items[i];
     const end = fromMin(toMin(h.start) + h.minutes);
     return `<tr class="${i === selHw ? "sel" : ""}" onclick="selectHw(${i})">
@@ -364,12 +527,7 @@ function renderHwTable() {
       <td>${h.start}</td><td>${end}</td><td>${h.minutes} dk</td></tr>`;
   }).join("");
 }
-
-function selectHw(i) {
-  selHw = i;
-  renderHwTable();
-}
-
+function selectHw(i) { selHw = i; renderHwTable(); }
 function saveHw() {
   const subject = document.getElementById("hwSubj").value;
   if (!subject) return alert("Ders seçilmedi. Önce ders programını doldurun.");
@@ -378,7 +536,6 @@ function saveHw() {
   if (dateVal > todayIso()) return alert("İleri bir tarih seçilemez.");
   const minutes = +document.getElementById("hwMin").value;
   if (!(minutes >= 1 && minutes <= 1439)) return alert("Süre 1 ile 1439 dakika arasında olmalı.");
-
   const entry = {
     date: dateVal,
     subject,
@@ -398,7 +555,6 @@ function saveHw() {
   save();
   renderHwTable();
 }
-
 function loadHwForEdit() {
   if (selHw === null) return alert("Önce bir ödev seçin.");
   const h = data.homework[selHw];
@@ -411,7 +567,6 @@ function loadHwForEdit() {
   hwEdit = selHw;
   document.getElementById("hwSaveBtn").textContent = "💾 Değişikliği Kaydet";
 }
-
 function deleteHw() {
   if (selHw === null) return alert("Önce bir ödev seçin.");
   if (!confirm("Bu ödev silinsin mi?")) return;
@@ -427,14 +582,490 @@ function deleteHw() {
   renderHwTable();
 }
 
+// ---------- Soru Bankası ----------
+function renderTestPage() {
+  const subs = subjects();
+  document.getElementById("tsWarn").hidden = subs.length > 0;
+  document.getElementById("tsSaveBtn").disabled = subs.length === 0;
+  fillSelect("tsSubj", subs);
+  const d = document.getElementById("tsDate");
+  d.max = todayIso();
+  if (!d.value) d.value = todayIso();
+  updateTsEmpty();
+  renderTsTable();
+}
+function updateTsEmpty() {
+  const solved = +document.getElementById("tsSolved").value || 0;
+  const c = +document.getElementById("tsCorrect").value || 0;
+  const w = +document.getElementById("tsWrong").value || 0;
+  const empty = solved - c - w;
+  const el = document.getElementById("tsEmpty");
+  el.textContent = `Boş: ${empty}`;
+  el.style.color = empty < 0 ? "#c0392b" : "#222";
+}
+["tsSolved", "tsCorrect", "tsWrong"].forEach(id =>
+  document.getElementById(id).addEventListener("input", updateTsEmpty));
+
+function sortTs(col) {
+  if (tsSort.col === col) tsSort.asc = !tsSort.asc;
+  else { tsSort.col = col; tsSort.asc = col !== 2; }
+  renderTsTable();
+}
+function renderTsTable() {
+  const items = data.tests || [];
+  const dir = tsSort.asc ? 1 : -1;
+  const order = items.map((_, i) => i);
+  if (tsSort.col === 0) {
+    order.sort((a, b) => dir * (items[a].date.localeCompare(items[b].date) ||
+                                 items[a].minutes - items[b].minutes));
+  } else if (tsSort.col === 1) {
+    order.sort((a, b) => dir * (items[a].subject.localeCompare(items[b].subject, "tr") ||
+                                 items[a].date.localeCompare(items[b].date)));
+  } else if (tsSort.col === 2) {
+    order.sort((a, b) => dir * (items[a].solved - items[b].solved ||
+                                 items[a].date.localeCompare(items[b].date)));
+  }
+  const rows = order.map(i => {
+    const t = items[i];
+    const empty = t.solved - t.correct - t.wrong;
+    const rate = t.solved ? Math.round(t.correct / t.solved * 100) : 0;
+    return { idx: i, cells: [trDate(t.date), esc(t.subject), t.solved, t.correct, t.wrong,
+                             empty, `${t.minutes} dk`, `%${rate}`] };
+  });
+  fillBody("tsBody", rows, 8, "selectTest", tsSel);
+}
+function selectTest(i) { tsSel = i; renderTsTable(); }
+function saveTest() {
+  const subject = document.getElementById("tsSubj").value;
+  if (!subject) return alert("Ders seçilmedi. Önce ders programını doldurun.");
+  const dateVal = document.getElementById("tsDate").value;
+  if (!dateVal) return alert("Tarih seçin.");
+  if (dateVal > todayIso()) return alert("İleri bir tarih seçilemez.");
+  const solved = +document.getElementById("tsSolved").value;
+  const correct = +document.getElementById("tsCorrect").value;
+  const wrong = +document.getElementById("tsWrong").value;
+  const minutes = +document.getElementById("tsMin").value;
+  if (!(solved >= 1)) return alert("Soru sayısı en az 1 olmalı.");
+  if (correct < 0 || wrong < 0) return alert("Doğru ve yanlış negatif olamaz.");
+  if (correct + wrong > solved) return alert("Doğru ve yanlış toplamı çözülen soru sayısını geçemez.");
+  if (!(minutes >= 1 && minutes <= 1439)) return alert("Süre 1 ile 1439 dakika arasında olmalı.");
+
+  const entry = { date: dateVal, subject, solved, correct, wrong, minutes };
+  data.tests = data.tests || [];
+  if (tsEdit !== null) {
+    data.tests[tsEdit] = entry;
+    tsEdit = null;
+    document.getElementById("tsSaveBtn").textContent = "💾 Testi Kaydet";
+  } else {
+    data.tests.push(entry);
+  }
+  document.getElementById("tsCorrect").value = 0;
+  document.getElementById("tsWrong").value = 0;
+  updateTsEmpty();
+  save();
+  renderTsTable();
+}
+function loadTestForEdit() {
+  if (tsSel === null) return alert("Önce bir test seçin.");
+  const t = data.tests[tsSel];
+  document.getElementById("tsDate").value = t.date;
+  document.getElementById("tsSubj").value = t.subject;
+  document.getElementById("tsSolved").value = t.solved;
+  document.getElementById("tsCorrect").value = t.correct;
+  document.getElementById("tsWrong").value = t.wrong;
+  document.getElementById("tsMin").value = t.minutes;
+  updateTsEmpty();
+  tsEdit = tsSel;
+  document.getElementById("tsSaveBtn").textContent = "💾 Değişikliği Kaydet";
+}
+function deleteTest() {
+  if (tsSel === null) return alert("Önce bir test seçin.");
+  if (!confirm("Bu test silinsin mi?")) return;
+  data.tests.splice(tsSel, 1);
+  if (tsEdit === tsSel) {
+    tsEdit = null;
+    document.getElementById("tsSaveBtn").textContent = "💾 Testi Kaydet";
+  } else if (tsEdit !== null && tsSel < tsEdit) {
+    tsEdit--;
+  }
+  tsSel = null;
+  save();
+  renderTsTable();
+}
+
+// ---------- Kitap Okumaları ----------
+function bookRead(title, exclude) {
+  return (data.reading || []).reduce((sum, r, i) =>
+    (r.book === title && i !== exclude) ? sum + r.pages : sum, 0);
+}
+function renderBooksPage() {
+  const d = document.getElementById("brDate");
+  d.max = todayIso();
+  if (!d.value) d.value = todayIso();
+  const books = data.books || [];
+  fillSelect("brBook", books.map(b => b.title));
+  renderBkTable();
+  renderBrTable();
+  updateBrLimit();
+}
+function renderBkTable() {
+  const books = data.books || [];
+  const rows = books.map((b, i) => {
+    const read = bookRead(b.title, -1);
+    const left = Math.max(b.total_pages - read, 0);
+    return { idx: i, cells: [esc(b.title), esc(b.author), b.total_pages, read, left,
+                             left === 0 ? "✔ Bitti" : "Okunuyor"] };
+  });
+  fillBody("bkBody", rows, 6, "selectBook", bkSel);
+}
+function selectBook(i) { bkSel = i; renderBkTable(); }
+function saveBook() {
+  const title = document.getElementById("bkTitle").value.trim();
+  if (!title) return alert("Kitap adı boş olamaz.");
+  const books = data.books = data.books || [];
+  const dup = books.some((b, i) => i !== bkEdit && b.title.toLowerCase() === title.toLowerCase());
+  if (dup) return alert("Bu isimde bir kitap zaten ekli.");
+  const total = +document.getElementById("bkTotal").value;
+  if (!(total >= 1)) return alert("Toplam sayfa en az 1 olmalı.");
+  const author = document.getElementById("bkAuthor").value.trim();
+
+  if (bkEdit !== null) {
+    const old = books[bkEdit].title;
+    const already = bookRead(old, -1);
+    if (total < already) return alert(`Toplam sayfa, şimdiye kadar okunan sayfadan (${already}) az olamaz.`);
+    books[bkEdit] = { title, author, total_pages: total };
+    (data.reading || []).forEach(r => { if (r.book === old) r.book = title; });
+    bkEdit = null;
+    document.getElementById("bkSaveBtn").textContent = "📕 Kitabı Ekle";
+  } else {
+    books.push({ title, author, total_pages: total });
+  }
+  document.getElementById("bkTitle").value = "";
+  document.getElementById("bkAuthor").value = "";
+  save();
+  renderBooksPage();
+}
+function loadBookForEdit() {
+  if (bkSel === null) return alert("Önce bir kitap seçin.");
+  const b = data.books[bkSel];
+  document.getElementById("bkTitle").value = b.title;
+  document.getElementById("bkAuthor").value = b.author;
+  document.getElementById("bkTotal").value = b.total_pages;
+  bkEdit = bkSel;
+  document.getElementById("bkSaveBtn").textContent = "📕 Değişikliği Kaydet";
+}
+function deleteBook() {
+  if (bkSel === null) return alert("Önce bir kitap seçin.");
+  if (!confirm("Bu kitap ve ona ait okuma kayıtları silinsin mi?")) return;
+  const title = data.books[bkSel].title;
+  data.books.splice(bkSel, 1);
+  data.reading = (data.reading || []).filter(r => r.book !== title);
+  if (bkEdit === bkSel) {
+    bkEdit = null;
+    document.getElementById("bkTitle").value = "";
+    document.getElementById("bkAuthor").value = "";
+    document.getElementById("bkSaveBtn").textContent = "📕 Kitabı Ekle";
+  } else if (bkEdit !== null && bkSel < bkEdit) {
+    bkEdit--;
+  }
+  bkSel = null;
+  brEdit = null;
+  brSel = null;
+  document.getElementById("brSaveBtn").textContent = "💾 Okumayı Kaydet";
+  save();
+  renderBooksPage();
+}
+function updateBrLimit() {
+  const title = document.getElementById("brBook").value;
+  const book = (data.books || []).find(b => b.title === title);
+  const pages = document.getElementById("brPages");
+  if (!book) {
+    pages.min = 1; pages.max = 1; pages.value = 1;
+    return;
+  }
+  const remaining = Math.max(book.total_pages - bookRead(title, brEdit), 1);
+  pages.min = 1;
+  pages.max = remaining;
+  if (+pages.value > remaining) pages.value = remaining;
+  if (+pages.value < 1) pages.value = 1;
+}
+function renderBrTable() {
+  const reading = data.reading || [];
+  const order = reading.map((_, i) => i).sort((a, b) => reading[b].date.localeCompare(reading[a].date));
+  const rows = order.map(i => ({
+    idx: i, cells: [trDate(reading[i].date), esc(reading[i].book), reading[i].pages]
+  }));
+  fillBody("brBody", rows, 3, "selectReading", brSel);
+
+  const total = reading.reduce((s, r) => s + r.pages, 0);
+  const todayTotal = reading.filter(r => r.date === todayIso()).reduce((s, r) => s + r.pages, 0);
+  document.getElementById("brSummary").textContent =
+    `Bugün (${trDate(todayIso())}): ${todayTotal} sayfa okundu.   |   Toplam: ${total} sayfa.`;
+}
+function selectReading(i) { brSel = i; renderBrTable(); }
+function saveReading() {
+  const title = document.getElementById("brBook").value;
+  if (!title) return alert("Önce bir kitap ekleyin.");
+  const book = (data.books || []).find(b => b.title === title);
+  if (!book) return alert("Kitap bulunamadı.");
+  const dateVal = document.getElementById("brDate").value;
+  if (!dateVal) return alert("Tarih seçin.");
+  if (dateVal > todayIso()) return alert("İleri bir tarih seçilemez.");
+  const remaining = book.total_pages - bookRead(title, brEdit);
+  if (remaining <= 0) return alert("Bu kitap zaten bitmiş, yeni okuma kaydı girilemez.");
+  const pages = +document.getElementById("brPages").value;
+  if (!(pages >= 1)) return alert("Sayfa sayısı en az 1 olmalı.");
+  if (pages > remaining) return alert(`Bu kitapta en fazla ${remaining} sayfa girebilirsiniz.`);
+
+  const entry = { date: dateVal, book: title, pages };
+  data.reading = data.reading || [];
+  if (brEdit !== null) {
+    data.reading[brEdit] = entry;
+    brEdit = null;
+    document.getElementById("brSaveBtn").textContent = "💾 Okumayı Kaydet";
+  } else {
+    data.reading.push(entry);
+  }
+  save();
+  renderBooksPage();
+}
+function loadReadingForEdit() {
+  if (brSel === null) return alert("Önce bir okuma kaydı seçin.");
+  const r = data.reading[brSel];
+  document.getElementById("brDate").value = r.date;
+  document.getElementById("brBook").value = r.book;
+  brEdit = brSel;
+  updateBrLimit();
+  document.getElementById("brPages").value = r.pages;
+  document.getElementById("brSaveBtn").textContent = "💾 Değişikliği Kaydet";
+}
+function deleteReading() {
+  if (brSel === null) return alert("Önce bir okuma kaydı seçin.");
+  if (!confirm("Bu okuma kaydı silinsin mi?")) return;
+  data.reading.splice(brSel, 1);
+  if (brEdit === brSel) {
+    brEdit = null;
+    document.getElementById("brSaveBtn").textContent = "💾 Okumayı Kaydet";
+  } else if (brEdit !== null && brSel < brEdit) {
+    brEdit--;
+  }
+  brSel = null;
+  save();
+  renderBooksPage();
+}
+
+// ---------- Sınav Notları ----------
+function renderGradesPage() {
+  const subs = subjects();
+  document.getElementById("grWarn").hidden = subs.length > 0;
+  document.getElementById("grSaveBtn").disabled = subs.length === 0;
+  fillSelect("grSubj", subs);
+  renderGrTable();
+  renderGrAvg();
+}
+function sortGr() { grSort.asc = !grSort.asc; renderGrTable(); }
+function renderGrTable() {
+  const items = data.grades || [];
+  const dir = grSort.asc ? 1 : -1;
+  const order = items.map((_, i) => i).sort((a, b) =>
+    dir * (items[a].subject.localeCompare(items[b].subject, "tr") ||
+           items[a].exam.localeCompare(items[b].exam, "tr")));
+  const rows = order.map(i => ({
+    idx: i, cells: [esc(items[i].subject), esc(items[i].exam), items[i].grade.toFixed(1)]
+  }));
+  fillBody("grBody", rows, 3, "selectGrade", grSel);
+}
+function selectGrade(i) { grSel = i; renderGrTable(); }
+function gradeAverages(list) {
+  const by = {};
+  list.forEach(g => (by[g.subject] = by[g.subject] || []).push(g.grade));
+  const subs = Object.keys(by).sort((a, b) => a.localeCompare("tr"));
+  const avgs = subs.map(s => by[s].reduce((a, b) => a + b, 0) / by[s].length);
+  const overall = avgs.length ? avgs.reduce((a, b) => a + b, 0) / avgs.length : null;
+  return { subs, avgs, overall };
+}
+function renderGrAvg() {
+  const a = gradeAverages(data.grades || []);
+  const rows = a.subs.map((s, i) => ({ cells: [esc(s), a.avgs[i].toFixed(1)] }));
+  if (a.overall !== null) rows.push({ cells: [`<b>Genel Ortalama</b>`, `<b>${a.overall.toFixed(1)}</b>`] });
+  fillBody("grAvgBody", rows, 2);
+}
+function saveGrade() {
+  const subject = document.getElementById("grSubj").value;
+  if (!subject) return alert("Ders seçilmedi. Önce ders programını doldurun.");
+  const grade = +document.getElementById("grValue").value;
+  if (!(grade >= 0 && grade <= 100)) return alert("Not 0 ile 100 arasında olmalı.");
+  const entry = {
+    subject,
+    exam: document.getElementById("grExam").value.trim(),
+    grade: Math.round(grade * 10) / 10
+  };
+  data.grades = data.grades || [];
+  if (grEdit !== null) {
+    data.grades[grEdit] = entry;
+    grEdit = null;
+    document.getElementById("grSaveBtn").textContent = "💾 Notu Kaydet";
+  } else {
+    data.grades.push(entry);
+  }
+  document.getElementById("grExam").value = "";
+  save();
+  renderGradesPage();
+}
+function loadGradeForEdit() {
+  if (grSel === null) return alert("Önce bir not seçin.");
+  const g = data.grades[grSel];
+  document.getElementById("grSubj").value = g.subject;
+  document.getElementById("grExam").value = g.exam;
+  document.getElementById("grValue").value = g.grade;
+  grEdit = grSel;
+  document.getElementById("grSaveBtn").textContent = "💾 Değişikliği Kaydet";
+}
+function deleteGrade() {
+  if (grSel === null) return alert("Önce bir not seçin.");
+  if (!confirm("Bu not silinsin mi?")) return;
+  data.grades.splice(grSel, 1);
+  if (grEdit === grSel) {
+    grEdit = null;
+    document.getElementById("grSaveBtn").textContent = "💾 Notu Kaydet";
+  } else if (grEdit !== null && grSel < grEdit) {
+    grEdit--;
+  }
+  grSel = null;
+  save();
+  renderGradesPage();
+}
+
+// ---------- Rapor ----------
+function setRpMode(mode) {
+  rp.mode = mode;
+  ["rpDay", "rpWeek", "rpMonth"].forEach(id => document.getElementById(id).hidden = true);
+  if (mode === "genel") {
+    rp.start = "0000"; rp.end = "9999"; rp.label = "Genel: tüm kayıtlar";
+    renderReport();
+    return;
+  }
+  const t = new Date();
+  const id = { gunluk: "rpDay", haftalik: "rpWeek", aylik: "rpMonth" }[mode];
+  const el = document.getElementById(id);
+  el.hidden = false;
+  if (!el.value) {
+    el.value = mode === "gunluk" ? todayIso()
+      : mode === "haftalik" ? isoWeek(t)
+      : `${t.getFullYear()}-${pad(t.getMonth() + 1)}`;
+  }
+  applyPicker();
+}
+function applyPicker() {
+  const today = todayIso();
+  let start, end, label;
+  if (rp.mode === "gunluk") {
+    const d = document.getElementById("rpDay").value;
+    if (!d) return;
+    start = end = d;
+    label = `Günlük: ${trDate(d)}`;
+  } else if (rp.mode === "haftalik") {
+    const w = document.getElementById("rpWeek").value;
+    if (!w) return;
+    start = weekMonday(w);
+    end = addDays(start, 6);
+    label = `Haftalık: ${trDate(start)} - ${trDate(end)}`;
+  } else {
+    const m = document.getElementById("rpMonth").value;
+    if (!m) return;
+    const [y, mo] = m.split("-").map(Number);
+    start = `${m}-01`;
+    end = isoOf(new Date(y, mo, 0));
+    label = `Aylık: ${MONTHS[mo - 1]} ${y}`;
+  }
+  if (start > today) { alert("Gelecek bir tarih seçilemez."); return; }
+  if (end > today) end = today;
+  rp.start = start;
+  rp.end = end;
+  rp.label = label;
+  renderReport();
+}
+function inPeriod(d) { return d >= rp.start && d <= rp.end; }
+function bookFinish(book) {
+  const recs = (data.reading || []).filter(r => r.book === book.title)
+    .sort((a, b) => a.date.localeCompare(b.date));
+  if (!recs.length) return "Başlanmadı";
+  let total = 0;
+  for (const r of recs) {
+    total += r.pages;
+    if (total >= book.total_pages) {
+      const days = Math.round((new Date(r.date) - new Date(recs[0].date)) / 86400000) + 1;
+      return `${days} gün`;
+    }
+  }
+  return "Devam ediyor";
+}
+function renderReport() {
+  document.getElementById("rpLabel").textContent = rp.label;
+
+  // Ödevler
+  const hw = {};
+  (data.homework || []).forEach(h => {
+    if (!inPeriod(h.date)) return;
+    const s = hw[h.subject] = hw[h.subject] || { count: 0, minutes: 0 };
+    s.count++;
+    s.minutes += h.minutes;
+  });
+  const hwSubs = Object.keys(hw).sort((a, b) => a.localeCompare("tr"));
+  fillBody("rpHwBody", hwSubs.map(s => ({
+    cells: [esc(s), hw[s].count, `${hw[s].minutes} dk`]
+  })), 3);
+
+  // Soru Bankası
+  const ts = {};
+  (data.tests || []).forEach(t => {
+    if (!inPeriod(t.date)) return;
+    const s = ts[t.subject] = ts[t.subject] || { solved: 0, correct: 0, wrong: 0, minutes: 0 };
+    s.solved += t.solved;
+    s.correct += t.correct;
+    s.wrong += t.wrong;
+    s.minutes += t.minutes;
+  });
+  const tsSubs = Object.keys(ts).sort((a, b) => a.localeCompare("tr"));
+  fillBody("rpTsBody", tsSubs.map(s => {
+    const v = ts[s];
+    const empty = v.solved - v.correct - v.wrong;
+    const rate = v.solved ? Math.round(v.correct / v.solved * 100) : 0;
+    return { cells: [esc(s), v.solved, v.correct, v.wrong, empty, `${v.minutes} dk`, `%${rate}`] };
+  }), 7);
+
+  // Kitap Okumaları
+  const books = [...(data.books || [])].sort((a, b) => a.title.localeCompare(b.title, "tr"));
+  const bkRows = [];
+  books.forEach(b => {
+    const recs = (data.reading || []).filter(r => r.book === b.title && inPeriod(r.date));
+    if (!recs.length) return;
+    const pages = recs.reduce((s, r) => s + r.pages, 0);
+    const days = new Set(recs.map(r => r.date)).size;
+    bkRows.push({ cells: [esc(b.title), pages, days, bookFinish(b)] });
+  });
+  fillBody("rpBkBody", bkRows, 4);
+
+  // Sınav notları: her zaman tüm notlardan
+  renderGrAvgReport();
+}
+function renderGrAvgReport() {
+  const a = gradeAverages(data.grades || []);
+  const rows = a.subs.map((s, i) => ({ cells: [esc(s), a.avgs[i].toFixed(1)] }));
+  if (a.overall !== null) rows.push({ cells: [`<b>Genel Ortalama</b>`, `<b>${a.overall.toFixed(1)}</b>`] });
+  fillBody("rpAvgBody", rows, 2);
+}
+
 // ---------- Başlangıç ----------
+document.getElementById("rpDay").max = todayIso();
+document.getElementById("rpWeek").max = isoWeek(new Date());
+document.getElementById("rpMonth").max = todayIso().slice(0, 7);
 ensureProfile();
 show("home");
-</script>
-<script>
-  if ("serviceWorker" in navigator) {
-    navigator.serviceWorker.register("sw.js");
-  }
+
+if ("serviceWorker" in navigator) {
+  navigator.serviceWorker.register("sw.js");
+}
 </script>
 </body>
 </html>
